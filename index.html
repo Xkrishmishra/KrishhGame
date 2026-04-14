@@ -1,0 +1,910 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>WordGrid — AXiON</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@400;600;700&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg: #07090f;
+    --surface: #0d1220;
+    --card: #111827;
+    --border: #1e2d45;
+    --accent: #00d4ff;
+    --accent2: #7c3aed;
+    --accent3: #f59e0b;
+    --green: #10b981;
+    --red: #ef4444;
+    --text: #e2e8f0;
+    --muted: #64748b;
+    --glow: 0 0 20px rgba(0,212,255,0.4);
+    --glow2: 0 0 20px rgba(124,58,237,0.4);
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+  body{background:var(--bg);color:var(--text);font-family:'Rajdhani',sans-serif;min-height:100vh;overflow-x:hidden;}
+  
+  /* Animated BG */
+  body::before{
+    content:'';position:fixed;inset:0;
+    background: radial-gradient(ellipse 80% 60% at 20% 10%, rgba(124,58,237,0.08) 0%, transparent 60%),
+                radial-gradient(ellipse 60% 50% at 80% 80%, rgba(0,212,255,0.06) 0%, transparent 60%);
+    pointer-events:none;z-index:0;
+  }
+
+  /* HEADER */
+  header{
+    position:sticky;top:0;z-index:100;
+    background:rgba(7,9,15,0.85);backdrop-filter:blur(12px);
+    border-bottom:1px solid var(--border);
+    padding:10px 16px;
+    display:flex;align-items:center;justify-content:space-between;
+  }
+  .logo{
+    font-family:'Orbitron',monospace;font-weight:900;font-size:1.3rem;
+    background:linear-gradient(135deg,var(--accent),var(--accent2));
+    -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+    letter-spacing:3px;
+  }
+  .logo span{font-size:0.5rem;display:block;letter-spacing:6px;color:var(--muted);-webkit-text-fill-color:var(--muted);}
+  .header-stats{display:flex;gap:12px;align-items:center;}
+  .stat-pill{
+    background:var(--card);border:1px solid var(--border);
+    padding:4px 12px;border-radius:20px;font-size:0.8rem;
+    display:flex;align-items:center;gap:6px;
+  }
+  .stat-pill .val{color:var(--accent);font-weight:700;font-family:'Orbitron',monospace;font-size:0.85rem;}
+
+  /* MAIN */
+  main{position:relative;z-index:1;padding:16px;max-width:500px;margin:0 auto;}
+
+  /* TABS */
+  .tabs{display:flex;gap:4px;margin-bottom:16px;background:var(--card);padding:4px;border-radius:10px;border:1px solid var(--border);}
+  .tab{flex:1;padding:8px;text-align:center;border-radius:7px;cursor:pointer;font-weight:700;font-size:0.85rem;letter-spacing:1px;transition:all .2s;}
+  .tab.active{background:linear-gradient(135deg,var(--accent2),var(--accent));color:#fff;box-shadow:0 2px 12px rgba(0,212,255,0.3);}
+  .tab:not(.active){color:var(--muted);}
+
+  /* PANEL */
+  .panel{display:none;}
+  .panel.active{display:block;}
+
+  /* GAME PANEL */
+  .game-status{
+    background:var(--card);border:1px solid var(--border);border-radius:12px;
+    padding:12px 16px;margin-bottom:14px;
+    display:flex;align-items:center;justify-content:space-between;
+  }
+  .found-count{font-size:0.85rem;color:var(--muted);}
+  .found-count strong{color:var(--accent);font-family:'Orbitron',monospace;}
+  .btn{
+    font-family:'Rajdhani',sans-serif;font-weight:700;letter-spacing:1px;
+    padding:8px 18px;border-radius:8px;border:none;cursor:pointer;
+    font-size:0.9rem;transition:all .2s;
+  }
+  .btn-primary{background:linear-gradient(135deg,var(--accent2),var(--accent));color:#fff;}
+  .btn-primary:hover{opacity:0.85;transform:translateY(-1px);}
+  .btn-danger{background:rgba(239,68,68,0.15);color:var(--red);border:1px solid var(--red);}
+  .btn-hint{background:rgba(245,158,11,0.12);color:var(--accent3);border:1px solid rgba(245,158,11,0.4);padding:6px 12px;font-size:0.8rem;}
+
+  /* GRID */
+  .grid-wrap{
+    background:var(--card);border:1px solid var(--border);border-radius:16px;
+    padding:14px;margin-bottom:14px;
+    box-shadow:inset 0 0 30px rgba(0,0,0,0.4);
+  }
+  .grid{
+    display:grid;grid-template-columns:repeat(8,1fr);gap:4px;
+    user-select:none;
+  }
+  .cell{
+    aspect-ratio:1;display:flex;align-items:center;justify-content:center;
+    font-family:'Orbitron',monospace;font-weight:700;font-size:0.8rem;
+    border-radius:8px;cursor:pointer;border:2px solid transparent;
+    background:var(--surface);color:var(--text);
+    transition:all .15s;position:relative;
+    -webkit-tap-highlight-color:transparent;
+  }
+  .cell:hover{border-color:var(--accent);box-shadow:0 0 10px rgba(0,212,255,0.2);}
+  .cell.selected{
+    background:linear-gradient(135deg,rgba(124,58,237,0.4),rgba(0,212,255,0.3));
+    border-color:var(--accent);
+    color:#fff;
+    box-shadow:var(--glow);
+    transform:scale(1.05);
+  }
+  .cell.found-word{
+    background:rgba(16,185,129,0.2);
+    border-color:var(--green);
+    color:var(--green);
+    animation:foundPulse .4s ease;
+  }
+  .cell.wrong-flash{
+    background:rgba(239,68,68,0.3);
+    border-color:var(--red);
+    animation:wrongFlash .4s ease;
+  }
+  @keyframes foundPulse{0%{transform:scale(1.15);}100%{transform:scale(1);}}
+  @keyframes wrongFlash{0%,100%{transform:scale(1);}50%{transform:scale(0.92);}}
+
+  /* CURRENT WORD */
+  .current-word{
+    min-height:44px;background:var(--surface);border:1px solid var(--border);
+    border-radius:10px;padding:8px 14px;margin-bottom:10px;
+    display:flex;align-items:center;justify-content:space-between;
+    font-family:'Orbitron',monospace;font-size:1.1rem;font-weight:700;
+    letter-spacing:3px;color:var(--accent);
+  }
+  .current-word .clr-btn{
+    background:none;border:none;color:var(--muted);cursor:pointer;font-size:1.1rem;
+    padding:2px 6px;
+  }
+
+  /* TOAST */
+  #toast{
+    position:fixed;top:70px;left:50%;transform:translateX(-50%) translateY(-20px);
+    background:var(--card);border:1px solid var(--border);border-radius:10px;
+    padding:10px 20px;font-weight:700;letter-spacing:1px;
+    opacity:0;transition:all .3s;z-index:999;white-space:nowrap;
+    pointer-events:none;
+  }
+  #toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+  #toast.good{border-color:var(--green);color:var(--green);}
+  #toast.bad{border-color:var(--red);color:var(--red);}
+  #toast.info{border-color:var(--accent3);color:var(--accent3);}
+
+  /* FOUND WORDS */
+  .found-section{margin-bottom:14px;}
+  .found-section h4{font-size:0.75rem;letter-spacing:2px;color:var(--muted);margin-bottom:8px;}
+  .found-list{display:flex;flex-wrap:wrap;gap:6px;}
+  .found-badge{
+    background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.3);
+    color:var(--green);padding:3px 10px;border-radius:6px;
+    font-family:'Orbitron',monospace;font-size:0.7rem;font-weight:700;
+    letter-spacing:1px;animation:badgeIn .3s ease;
+  }
+  @keyframes badgeIn{from{transform:scale(0);opacity:0;}to{transform:scale(1);opacity:1;}}
+
+  /* CONTROLS ROW */
+  .controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px;}
+
+  /* LEADERBOARD */
+  .lb-card{
+    background:var(--card);border:1px solid var(--border);border-radius:12px;
+    overflow:hidden;margin-bottom:14px;
+  }
+  .lb-card h3{
+    padding:12px 16px;border-bottom:1px solid var(--border);
+    font-family:'Orbitron',monospace;font-size:0.85rem;letter-spacing:2px;color:var(--accent);
+  }
+  .lb-row{
+    display:flex;align-items:center;padding:10px 16px;gap:12px;
+    border-bottom:1px solid rgba(30,45,69,0.5);
+    font-size:0.9rem;
+  }
+  .lb-row:last-child{border-bottom:none;}
+  .lb-rank{
+    width:28px;height:28px;border-radius:50%;
+    display:flex;align-items:center;justify-content:center;
+    font-family:'Orbitron',monospace;font-size:0.75rem;font-weight:700;
+    background:var(--surface);color:var(--muted);border:1px solid var(--border);flex-shrink:0;
+  }
+  .lb-rank.gold{background:rgba(245,158,11,0.15);color:var(--accent3);border-color:var(--accent3);}
+  .lb-rank.silver{background:rgba(148,163,184,0.1);color:#94a3b8;border-color:#94a3b8;}
+  .lb-rank.bronze{background:rgba(180,83,9,0.1);color:#b45309;border-color:#b45309;}
+  .lb-name{flex:1;font-weight:600;}
+  .lb-score{font-family:'Orbitron',monospace;color:var(--accent);font-size:0.85rem;}
+
+  /* STATS */
+  .stats-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;}
+  .stat-card{
+    background:var(--card);border:1px solid var(--border);border-radius:12px;
+    padding:14px;text-align:center;
+  }
+  .stat-card .sval{
+    font-family:'Orbitron',monospace;font-size:1.6rem;font-weight:900;
+    background:linear-gradient(135deg,var(--accent),var(--accent2));
+    -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+    margin-bottom:4px;
+  }
+  .stat-card .slabel{font-size:0.75rem;letter-spacing:1px;color:var(--muted);}
+
+  /* DIFFICULTY BADGE */
+  .diff-row{display:flex;gap:8px;margin-bottom:14px;}
+  .diff-btn{
+    flex:1;padding:8px;border-radius:8px;border:1px solid var(--border);
+    background:var(--surface);color:var(--muted);cursor:pointer;
+    font-family:'Rajdhani',sans-serif;font-weight:700;font-size:0.8rem;letter-spacing:1px;
+    transition:all .2s;text-align:center;
+  }
+  .diff-btn.active-easy{background:rgba(16,185,129,0.15);border-color:var(--green);color:var(--green);}
+  .diff-btn.active-medium{background:rgba(245,158,11,0.15);border-color:var(--accent3);color:var(--accent3);}
+  .diff-btn.active-hard{background:rgba(239,68,68,0.15);border-color:var(--red);color:var(--red);}
+
+  /* PROGRESS BAR */
+  .progress-wrap{background:var(--surface);border-radius:999px;height:6px;margin-bottom:14px;overflow:hidden;}
+  .progress-bar{height:100%;border-radius:999px;background:linear-gradient(90deg,var(--accent2),var(--accent));transition:width .5s ease;}
+
+  /* GAME OVER OVERLAY */
+  #gameover{
+    display:none;position:fixed;inset:0;z-index:200;
+    background:rgba(7,9,15,0.92);backdrop-filter:blur(8px);
+    align-items:center;justify-content:center;
+  }
+  #gameover.show{display:flex;}
+  .gameover-box{
+    background:var(--card);border:1px solid var(--border);border-radius:20px;
+    padding:30px;text-align:center;max-width:320px;width:90%;
+    box-shadow:0 0 60px rgba(0,212,255,0.15);
+  }
+  .gameover-box h2{font-family:'Orbitron',monospace;font-size:1.3rem;margin-bottom:8px;color:var(--accent);}
+  .gameover-box .big-score{font-family:'Orbitron',monospace;font-size:3rem;font-weight:900;
+    background:linear-gradient(135deg,var(--accent3),var(--accent));
+    -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+    margin:14px 0;
+  }
+  .gameover-box p{color:var(--muted);margin-bottom:20px;font-size:0.9rem;}
+
+  /* STREAK */
+  .streak-badge{
+    display:inline-flex;align-items:center;gap:6px;
+    background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.3);
+    color:var(--accent3);padding:4px 12px;border-radius:20px;font-size:0.8rem;font-weight:700;
+    margin-bottom:10px;
+  }
+
+  /* HINT BOX */
+  .hint-box{
+    background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.2);
+    border-radius:8px;padding:10px 14px;margin-bottom:10px;
+    font-size:0.85rem;color:var(--accent3);display:none;
+  }
+  .hint-box.show{display:block;}
+
+  /* BOTTOM NAV placeholder spacing */
+  .spacer{height:20px;}
+
+  /* Ripple on grid */
+  @keyframes ripple{0%{transform:scale(0.8);opacity:1;}100%{transform:scale(2);opacity:0;}}
+  .ripple-effect{
+    position:absolute;inset:0;border-radius:8px;
+    background:rgba(0,212,255,0.3);
+    animation:ripple .4s ease forwards;pointer-events:none;
+  }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar{width:4px;}
+  ::-webkit-scrollbar-track{background:transparent;}
+  ::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px;}
+</style>
+</head>
+<body>
+
+<div id="toast"></div>
+
+<!-- GAME OVER -->
+<div id="gameover">
+  <div class="gameover-box">
+    <h2>⚡ ROUND COMPLETE</h2>
+    <div class="big-score" id="go-score">0</div>
+    <p id="go-msg">words found</p>
+    <div style="display:flex;flex-direction:column;gap:10px;">
+      <button class="btn btn-primary" onclick="startNewGame(); document.getElementById('gameover').classList.remove('show')">▶ PLAY AGAIN</button>
+      <button class="btn" style="background:var(--surface);color:var(--text);border:1px solid var(--border);" onclick="document.getElementById('gameover').classList.remove('show');showTab('leaderboard')">🏆 LEADERBOARD</button>
+    </div>
+  </div>
+</div>
+
+<header>
+  <div class="logo">WORDGRID<span>BY AXION</span></div>
+  <div class="header-stats">
+    <div class="stat-pill">💎 <span class="val" id="hdr-credits">0</span></div>
+    <div class="stat-pill">🔥 <span class="val" id="hdr-streak">0</span></div>
+  </div>
+</header>
+
+<main>
+  <!-- TABS -->
+  <div class="tabs">
+    <div class="tab active" onclick="showTab('game')">⚡ PLAY</div>
+    <div class="tab" onclick="showTab('leaderboard')">🏆 RANKS</div>
+    <div class="tab" onclick="showTab('stats')">📊 STATS</div>
+    <div class="tab" onclick="showTab('info')">ℹ️ HOW</div>
+  </div>
+
+  <!-- GAME PANEL -->
+  <div class="panel active" id="panel-game">
+    <!-- difficulty -->
+    <div class="diff-row">
+      <div class="diff-btn active-easy" id="diff-easy" onclick="setDiff('easy')">EASY</div>
+      <div class="diff-btn" id="diff-medium" onclick="setDiff('medium')">MEDIUM</div>
+      <div class="diff-btn" id="diff-hard" onclick="setDiff('hard')">HARD</div>
+    </div>
+
+    <!-- status bar -->
+    <div class="game-status">
+      <div>
+        <div class="found-count">Found: <strong id="found-count">0</strong> / <strong id="total-words">0</strong></div>
+        <div style="font-size:0.75rem;color:var(--muted);margin-top:2px;" id="timer-display">Time: 00:00</div>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button class="btn btn-hint" onclick="getHint()">💡 HINT</button>
+        <button class="btn btn-primary" onclick="startNewGame()">NEW</button>
+      </div>
+    </div>
+
+    <!-- progress -->
+    <div class="progress-wrap"><div class="progress-bar" id="progress-bar" style="width:0%"></div></div>
+
+    <!-- hint box -->
+    <div class="hint-box" id="hint-box"></div>
+
+    <!-- grid -->
+    <div class="grid-wrap">
+      <div class="grid" id="grid"></div>
+    </div>
+
+    <!-- current word -->
+    <div class="current-word">
+      <span id="current-word">SELECT LETTERS...</span>
+      <button class="clr-btn" onclick="clearSelection()">✕</button>
+    </div>
+
+    <!-- controls -->
+    <div class="controls">
+      <button class="btn btn-primary" onclick="submitWord()" style="flex:1;">✓ SUBMIT</button>
+      <button class="btn btn-danger" onclick="endGame()">■ END</button>
+    </div>
+
+    <!-- found words -->
+    <div class="found-section">
+      <h4>FOUND WORDS</h4>
+      <div class="found-list" id="found-list"></div>
+    </div>
+    <div class="spacer"></div>
+  </div>
+
+  <!-- LEADERBOARD PANEL -->
+  <div class="panel" id="panel-leaderboard">
+    <div class="streak-badge">🔥 Your Streak: <span id="lb-streak">0</span> days</div>
+    <div class="lb-card">
+      <h3>🏆 ALL-TIME TOP 10</h3>
+      <div id="lb-list"></div>
+    </div>
+    <div class="lb-card">
+      <h3>📅 TODAY'S BEST</h3>
+      <div id="lb-today"></div>
+    </div>
+  </div>
+
+  <!-- STATS PANEL -->
+  <div class="panel" id="panel-stats">
+    <div class="stats-grid">
+      <div class="stat-card"><div class="sval" id="st-games">0</div><div class="slabel">GAMES PLAYED</div></div>
+      <div class="stat-card"><div class="sval" id="st-credits">0</div><div class="slabel">TOTAL CREDITS</div></div>
+      <div class="stat-card"><div class="sval" id="st-words">0</div><div class="slabel">WORDS FOUND</div></div>
+      <div class="stat-card"><div class="sval" id="st-best">0</div><div class="slabel">BEST SCORE</div></div>
+      <div class="stat-card"><div class="sval" id="st-streak">0</div><div class="slabel">MAX STREAK</div></div>
+      <div class="stat-card"><div class="sval" id="st-hints">0</div><div class="slabel">HINTS USED</div></div>
+    </div>
+    <div class="lb-card">
+      <h3>📈 RECENT GAMES</h3>
+      <div id="recent-games"></div>
+    </div>
+    <div style="margin-top:14px;">
+      <button class="btn btn-danger" style="width:100%" onclick="resetStats()">🗑 RESET STATS</button>
+    </div>
+  </div>
+
+  <!-- INFO PANEL -->
+  <div class="panel" id="panel-info">
+    <div class="lb-card">
+      <h3>🎮 HOW TO PLAY</h3>
+      <div style="padding:16px;line-height:1.7;font-size:0.9rem;color:var(--text);">
+        <p style="margin-bottom:10px;">Connect letters that <strong style="color:var(--accent)">touch</strong> each other — horizontally, vertically, or <strong style="color:var(--accent2)">diagonally</strong>.</p>
+        <p style="margin-bottom:10px;">Words must be <strong style="color:var(--accent3)">at least 3 letters</strong> long. No time limit by default!</p>
+        <p style="margin-bottom:10px;">Tap or click letters to select them in order. Submit when ready.</p>
+        <p>Find all hidden words to complete the round!</p>
+      </div>
+    </div>
+    <div class="lb-card">
+      <h3>💎 SCORING</h3>
+      <div style="padding:16px;font-size:0.9rem;">
+        <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);color:var(--text);">
+          <span>🥇 First word guessed</span><span style="color:var(--accent3);font-family:'Orbitron',monospace;">+3</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);color:var(--text);">
+          <span>🏁 Last word guessed</span><span style="color:var(--accent3);font-family:'Orbitron',monospace;">+5</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);color:var(--text);">
+          <span>✅ Normal word</span><span style="color:var(--accent3);font-family:'Orbitron',monospace;">+2</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);color:var(--green);">
+          <span>🔥 Streak Bonus (3+ in a row)</span><span style="font-family:'Orbitron',monospace;">+1 each</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;padding:8px 0;color:var(--accent2);">
+          <span>⚡ Long word (6+ letters)</span><span style="font-family:'Orbitron',monospace;">+2 bonus</span>
+        </div>
+      </div>
+    </div>
+    <div class="lb-card">
+      <h3>⚙️ DIFFICULTIES</h3>
+      <div style="padding:16px;font-size:0.9rem;">
+        <div style="padding:8px 0;border-bottom:1px solid var(--border);color:var(--green);"><strong>EASY</strong> — 6 short words, more common letters</div>
+        <div style="padding:8px 0;border-bottom:1px solid var(--border);color:var(--accent3);"><strong>MEDIUM</strong> — 8 mixed words, standard grid</div>
+        <div style="padding:8px 0;color:var(--red);"><strong>HARD</strong> — 10+ long words, tricky placement</div>
+      </div>
+    </div>
+    <div style="text-align:center;padding:20px;color:var(--muted);font-size:0.78rem;letter-spacing:1px;">
+      © WORDGRID — CRAFTED BY AXION<br>Designed for Gamers · Driven by Innovation
+    </div>
+  </div>
+</main>
+
+<script>
+// ─── WORD BANKS ──────────────────────────────────────────────
+const WORD_BANKS = {
+  easy: [
+    ['CAT','DOG','RUN','SUN','MAP','FLY','CUP','LOG','BAT','TAP'],
+    ['ARM','BED','CAB','DIG','EGG','FAR','GEM','HAT','INK','JAM'],
+    ['KEY','LAP','MOB','NIT','OAK','PAN','RAG','SAP','TAN','VAN'],
+  ],
+  medium: [
+    ['ABLE','BACK','CAKE','DARK','EACH','FACE','GAME','HAND','IRON','JUMP'],
+    ['KING','LAKE','MAKE','NAME','OPEN','PACK','QUIT','RACE','SAFE','TAKE'],
+    ['ABLE','BLUE','COLD','DEEP','EASY','FAST','GLAD','HIGH','IDEA','JOIN'],
+  ],
+  hard: [
+    ['BLAZE','CLOUD','DREAM','FLAME','GLOBE','HEART','IMAGE','JOKER','KNIFE'],
+    ['AGILE','BRAVE','CRANE','DRIVE','EXCEL','FROST','GRACE','HASTE','IVORY'],
+    ['ALPHA','BLOOM','CHESS','DELTA','ELBOW','FLAIR','GLARE','HAVOC','INPUT'],
+  ]
+};
+
+// ─── STATE ────────────────────────────────────────────────────
+let state = {
+  grid: [],
+  words: [],
+  foundWords: [],
+  selectedCells: [],
+  currentWord: '',
+  credits: 0,
+  gameActive: false,
+  difficulty: 'easy',
+  wordStreak: 0,
+  hintUsed: false,
+  timerInterval: null,
+  timerSec: 0,
+};
+
+let persisted = loadPersisted();
+
+function loadPersisted() {
+  try {
+    return JSON.parse(localStorage.getItem('wg_data')) || {
+      totalCredits:0, totalWords:0, gamesPlayed:0, bestScore:0,
+      maxStreak:0, hintsUsed:0, streak:0, lastDate:'',
+      leaderboard:[], recentGames:[], todayBest:[]
+    };
+  } catch(e) {
+    return {totalCredits:0,totalWords:0,gamesPlayed:0,bestScore:0,maxStreak:0,hintsUsed:0,streak:0,lastDate:'',leaderboard:[],recentGames:[],todayBest:[]};
+  }
+}
+
+function savePersisted() {
+  localStorage.setItem('wg_data', JSON.stringify(persisted));
+}
+
+// ─── TABS ─────────────────────────────────────────────────────
+function showTab(name) {
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById('panel-'+name).classList.add('active');
+  const tabs=['game','leaderboard','stats','info'];
+  document.querySelectorAll('.tab')[tabs.indexOf(name)].classList.add('active');
+  if(name==='leaderboard') renderLeaderboard();
+  if(name==='stats') renderStats();
+}
+
+// ─── DIFFICULTY ───────────────────────────────────────────────
+function setDiff(d) {
+  state.difficulty = d;
+  ['easy','medium','hard'].forEach(x=>{
+    const el=document.getElementById('diff-'+x);
+    el.className='diff-btn';
+    if(x===d) el.classList.add('active-'+x);
+  });
+  startNewGame();
+}
+
+// ─── GRID GENERATION ──────────────────────────────────────────
+const ROWS=8, COLS=8;
+const DIRS=[[0,1],[1,0],[0,-1],[-1,0],[1,1],[1,-1],[-1,1],[-1,-1]];
+const LETTERS='ABCDEFGHIJKLMNOPRSTUW';
+
+function generateGrid(words) {
+  let grid = Array.from({length:ROWS},()=>Array(COLS).fill(''));
+  let placed = [];
+
+  for(let w of words) {
+    let placed_word = false;
+    for(let attempt=0;attempt<200;attempt++) {
+      let dir=DIRS[Math.floor(Math.random()*DIRS.length)];
+      let sr=Math.floor(Math.random()*ROWS);
+      let sc=Math.floor(Math.random()*COLS);
+      if(canPlace(grid,w,sr,sc,dir)) {
+        placeWord(grid,w,sr,sc,dir);
+        placed.push({word:w,r:sr,c:sc,dir});
+        placed_word=true;
+        break;
+      }
+    }
+    if(!placed_word) {
+      // fallback: place anywhere valid
+      for(let r=0;r<ROWS;r++) for(let c=0;c<COLS;c++) for(let d of DIRS)
+        if(canPlace(grid,w,r,c,d)){placeWord(grid,w,r,c,d);placed.push({word:w,r,c,dir:d});goto_next:break;}
+    }
+  }
+  // fill blanks
+  for(let r=0;r<ROWS;r++) for(let c=0;c<COLS;c++)
+    if(!grid[r][c]) grid[r][c]=LETTERS[Math.floor(Math.random()*LETTERS.length)];
+  return {grid, placed};
+}
+
+function canPlace(grid,word,r,c,dir){
+  for(let i=0;i<word.length;i++){
+    let nr=r+dir[0]*i, nc=c+dir[1]*i;
+    if(nr<0||nr>=ROWS||nc<0||nc>=COLS) return false;
+    if(grid[nr][nc]&&grid[nr][nc]!==word[i]) return false;
+  }
+  return true;
+}
+
+function placeWord(grid,word,r,c,dir){
+  for(let i=0;i<word.length;i++) grid[r+dir[0]*i][c+dir[1]*i]=word[i];
+}
+
+// ─── START GAME ───────────────────────────────────────────────
+function startNewGame() {
+  if(state.timerInterval) clearInterval(state.timerInterval);
+
+  const diff = state.difficulty;
+  const bank = WORD_BANKS[diff];
+  const wordList = bank[Math.floor(Math.random()*bank.length)];
+  const count = diff==='easy'?6:diff==='medium'?8:10;
+  const words = shuffle(wordList).slice(0,Math.min(count,wordList.length));
+
+  const {grid, placed} = generateGrid([...words]);
+
+  state.grid = grid;
+  state.words = words;
+  state.wordPositions = placed;
+  state.foundWords = [];
+  state.selectedCells = [];
+  state.currentWord = '';
+  state.credits = 0;
+  state.gameActive = true;
+  state.wordStreak = 0;
+  state.hintUsed = false;
+  state.timerSec = 0;
+
+  document.getElementById('found-count').textContent='0';
+  document.getElementById('total-words').textContent=words.length;
+  document.getElementById('found-list').innerHTML='';
+  document.getElementById('current-word').textContent='SELECT LETTERS...';
+  document.getElementById('progress-bar').style.width='0%';
+  document.getElementById('hdr-credits').textContent='0';
+  document.getElementById('hdr-streak').textContent='0';
+  document.getElementById('hint-box').classList.remove('show');
+
+  renderGrid();
+  startTimer();
+  showToast('⚡ NEW GAME!', 'info');
+}
+
+function startTimer(){
+  state.timerSec=0;
+  if(state.timerInterval) clearInterval(state.timerInterval);
+  state.timerInterval=setInterval(()=>{
+    state.timerSec++;
+    const m=String(Math.floor(state.timerSec/60)).padStart(2,'0');
+    const s=String(state.timerSec%60).padStart(2,'0');
+    document.getElementById('timer-display').textContent=`Time: ${m}:${s}`;
+  },1000);
+}
+
+// ─── RENDER GRID ──────────────────────────────────────────────
+function renderGrid(){
+  const g=document.getElementById('grid');
+  g.innerHTML='';
+  for(let r=0;r<ROWS;r++){
+    for(let c=0;c<COLS;c++){
+      const cell=document.createElement('div');
+      cell.className='cell';
+      cell.textContent=state.grid[r][c];
+      cell.dataset.r=r; cell.dataset.c=c;
+      cell.addEventListener('click',()=>onCellClick(r,c,cell));
+      g.appendChild(cell);
+    }
+  }
+  // mark already found cells
+  refreshFoundCells();
+}
+
+function getCell(r,c){
+  return document.querySelector(`.cell[data-r="${r}"][data-c="${c}"]`);
+}
+
+function refreshFoundCells(){
+  document.querySelectorAll('.cell').forEach(el=>{
+    el.classList.remove('found-word','selected');
+  });
+  // mark found word cells
+  for(let fw of state.foundWords){
+    const pos=state.wordPositions.find(p=>p.word===fw);
+    if(!pos) continue;
+    for(let i=0;i<fw.length;i++){
+      const r=pos.r+pos.dir[0]*i, c=pos.c+pos.dir[1]*i;
+      const el=getCell(r,c);
+      if(el) el.classList.add('found-word');
+    }
+  }
+  // mark selected
+  for(let sc of state.selectedCells){
+    const el=getCell(sc.r,sc.c);
+    if(el) el.classList.add('selected');
+  }
+}
+
+// ─── CELL CLICK ───────────────────────────────────────────────
+function onCellClick(r,c,el){
+  if(!state.gameActive) return;
+  // If already in selection, allow undo last
+  const last=state.selectedCells[state.selectedCells.length-1];
+  if(last&&last.r===r&&last.c===c){
+    state.selectedCells.pop();
+    state.currentWord=state.currentWord.slice(0,-1);
+    updateWordDisplay();
+    refreshFoundCells();
+    return;
+  }
+  // check adjacency
+  if(state.selectedCells.length>0){
+    const prev=state.selectedCells[state.selectedCells.length-1];
+    if(Math.abs(prev.r-r)>1||Math.abs(prev.c-c)>1) {
+      showToast('Not adjacent!','bad'); return;
+    }
+    // prevent revisiting
+    if(state.selectedCells.some(s=>s.r===r&&s.c===c)){
+      showToast('Already used!','bad'); return;
+    }
+  }
+  // check if cell is part of already-found word
+  const isFound=state.foundWords.some(fw=>{
+    const pos=state.wordPositions.find(p=>p.word===fw);
+    if(!pos) return false;
+    for(let i=0;i<fw.length;i++){
+      if(pos.r+pos.dir[0]*i===r&&pos.c+pos.dir[1]*i===c) return true;
+    }
+    return false;
+  });
+  if(isFound){showToast('Already found!','bad');return;}
+
+  state.selectedCells.push({r,c});
+  state.currentWord+=state.grid[r][c];
+  updateWordDisplay();
+  refreshFoundCells();
+  addRipple(el);
+}
+
+function addRipple(el){
+  const rip=document.createElement('div');
+  rip.className='ripple-effect';
+  el.appendChild(rip);
+  setTimeout(()=>rip.remove(),400);
+}
+
+function updateWordDisplay(){
+  const el=document.getElementById('current-word');
+  el.textContent=state.currentWord||'SELECT LETTERS...';
+}
+
+function clearSelection(){
+  state.selectedCells=[];
+  state.currentWord='';
+  updateWordDisplay();
+  refreshFoundCells();
+}
+
+// ─── SUBMIT ───────────────────────────────────────────────────
+function submitWord(){
+  if(!state.gameActive) return;
+  const word=state.currentWord;
+  if(word.length<3){showToast('Too short!','bad');clearSelection();return;}
+
+  if(state.words.includes(word)&&!state.foundWords.includes(word)){
+    // Correct!
+    state.foundWords.push(word);
+    let pts = state.foundWords.length===1?3:state.foundWords.length===state.words.length?5:2;
+    if(word.length>=6) pts+=2;
+    state.wordStreak++;
+    if(state.wordStreak>=3) pts+=1;
+    state.credits+=pts;
+    persisted.totalWords++;
+    persisted.totalCredits+=pts;
+
+    document.getElementById('hdr-credits').textContent=state.credits;
+    document.getElementById('hdr-streak').textContent=state.wordStreak;
+    document.getElementById('found-count').textContent=state.foundWords.length;
+    const pct=(state.foundWords.length/state.words.length)*100;
+    document.getElementById('progress-bar').style.width=pct+'%';
+
+    // badge
+    const badge=document.createElement('div');
+    badge.className='found-badge';
+    badge.textContent=word+(pts>2?` +${pts}💎`:'');
+    document.getElementById('found-list').appendChild(badge);
+
+    refreshFoundCells();
+    clearSelection();
+
+    const msg=state.wordStreak>=3?`🔥 STREAK x${state.wordStreak}! +${pts}💎`:`✅ ${word} +${pts}💎`;
+    showToast(msg,'good');
+
+    if(state.foundWords.length===state.words.length) endGame(true);
+  } else if(state.foundWords.includes(word)){
+    showToast('Already found!','bad');
+    flashWrong();
+    clearSelection();
+  } else {
+    showToast('❌ Not a word','bad');
+    state.wordStreak=0;
+    document.getElementById('hdr-streak').textContent='0';
+    flashWrong();
+    clearSelection();
+  }
+}
+
+function flashWrong(){
+  for(let sc of state.selectedCells){
+    const el=getCell(sc.r,sc.c);
+    if(el){el.classList.add('wrong-flash');setTimeout(()=>el.classList.remove('wrong-flash'),400);}
+  }
+}
+
+// ─── HINT ─────────────────────────────────────────────────────
+function getHint(){
+  if(!state.gameActive) return;
+  const unfound=state.words.filter(w=>!state.foundWords.includes(w));
+  if(!unfound.length){showToast('All found!','info');return;}
+  const word=unfound[Math.floor(Math.random()*unfound.length)];
+  const hintBox=document.getElementById('hint-box');
+  hintBox.textContent=`💡 Hint: Starts with "${word.slice(0,2)}"`;
+  hintBox.classList.add('show');
+  persisted.hintsUsed++;
+  savePersisted();
+  showToast(`Hint: ${word.slice(0,2)}...`,'info');
+}
+
+// ─── END GAME ─────────────────────────────────────────────────
+function endGame(won=false){
+  if(!state.gameActive) return;
+  state.gameActive=false;
+  if(state.timerInterval) clearInterval(state.timerInterval);
+
+  persisted.gamesPlayed++;
+  if(state.credits>persisted.bestScore) persisted.bestScore=state.credits;
+
+  // streak tracking
+  const today=new Date().toDateString();
+  if(persisted.lastDate===today){} // same day, no change
+  else if(persisted.lastDate===new Date(Date.now()-86400000).toDateString()){
+    persisted.streak++;
+  } else persisted.streak=1;
+  persisted.lastDate=today;
+  if(persisted.streak>persisted.maxStreak) persisted.maxStreak=persisted.streak;
+
+  // leaderboard entry
+  const entry={name:'You',score:state.credits,words:state.foundWords.length,time:state.timerSec,diff:state.difficulty};
+  persisted.leaderboard.push(entry);
+  persisted.leaderboard.sort((a,b)=>b.score-a.score);
+  persisted.leaderboard=persisted.leaderboard.slice(0,50);
+
+  persisted.todayBest=persisted.todayBest.filter(e=>e.date===today);
+  persisted.todayBest.push({...entry,date:today});
+  persisted.todayBest.sort((a,b)=>b.score-a.score);
+
+  persisted.recentGames=persisted.recentGames||[];
+  persisted.recentGames.unshift({score:state.credits,words:state.foundWords.length,diff:state.difficulty,time:state.timerSec,date:today});
+  persisted.recentGames=persisted.recentGames.slice(0,10);
+
+  savePersisted();
+
+  // show gameover
+  document.getElementById('go-score').textContent=state.credits+'💎';
+  document.getElementById('go-msg').textContent=
+    `${state.foundWords.length} / ${state.words.length} words found in ${fmtTime(state.timerSec)}`;
+  document.getElementById('gameover').classList.add('show');
+}
+
+function fmtTime(s){
+  const m=Math.floor(s/60),sec=s%60;
+  return `${m}:${String(sec).padStart(2,'0')}`;
+}
+
+// ─── LEADERBOARD ──────────────────────────────────────────────
+function renderLeaderboard(){
+  document.getElementById('lb-streak').textContent=persisted.streak||0;
+  const lb=persisted.leaderboard||[];
+  const list=document.getElementById('lb-list');
+  if(!lb.length){list.innerHTML='<div style="padding:16px;color:var(--muted);font-size:0.85rem;text-align:center;">No games yet. Play to get on the board!</div>';return;}
+  list.innerHTML=lb.slice(0,10).map((e,i)=>`
+    <div class="lb-row">
+      <div class="lb-rank ${i===0?'gold':i===1?'silver':i===2?'bronze':''}">${i+1}</div>
+      <div class="lb-name">${e.name||'You'} <span style="font-size:0.7rem;color:var(--muted)">${e.diff||''}</span></div>
+      <div class="lb-score">${e.score}💎</div>
+    </div>`).join('');
+
+  const today=new Date().toDateString();
+  const todayList=(persisted.todayBest||[]).filter(e=>e.date===today);
+  const tEl=document.getElementById('lb-today');
+  if(!todayList.length){tEl.innerHTML='<div style="padding:16px;color:var(--muted);font-size:0.85rem;text-align:center;">No games today yet.</div>';return;}
+  tEl.innerHTML=todayList.slice(0,5).map((e,i)=>`
+    <div class="lb-row">
+      <div class="lb-rank ${i===0?'gold':i===1?'silver':i===2?'bronze':''}">${i+1}</div>
+      <div class="lb-name">${e.words} words</div>
+      <div class="lb-score">${e.score}💎</div>
+    </div>`).join('');
+}
+
+// ─── STATS ────────────────────────────────────────────────────
+function renderStats(){
+  document.getElementById('st-games').textContent=persisted.gamesPlayed||0;
+  document.getElementById('st-credits').textContent=persisted.totalCredits||0;
+  document.getElementById('st-words').textContent=persisted.totalWords||0;
+  document.getElementById('st-best').textContent=persisted.bestScore||0;
+  document.getElementById('st-streak').textContent=persisted.maxStreak||0;
+  document.getElementById('st-hints').textContent=persisted.hintsUsed||0;
+
+  const rg=persisted.recentGames||[];
+  const el=document.getElementById('recent-games');
+  if(!rg.length){el.innerHTML='<div style="padding:16px;color:var(--muted);font-size:0.85rem;text-align:center;">No games yet.</div>';return;}
+  el.innerHTML=rg.map((g,i)=>`
+    <div class="lb-row" style="font-size:0.82rem;">
+      <div style="width:24px;color:var(--muted);font-size:0.75rem;">#${i+1}</div>
+      <div style="flex:1;color:var(--text);">${g.words} words · ${g.diff} · ${fmtTime(g.time)}</div>
+      <div style="color:var(--accent);font-family:'Orbitron',monospace;">${g.score}💎</div>
+    </div>`).join('');
+}
+
+function resetStats(){
+  if(!confirm('Reset all stats?')) return;
+  persisted={totalCredits:0,totalWords:0,gamesPlayed:0,bestScore:0,maxStreak:0,hintsUsed:0,streak:0,lastDate:'',leaderboard:[],recentGames:[],todayBest:[]};
+  savePersisted();
+  renderStats();
+  showToast('Stats reset','info');
+}
+
+// ─── TOAST ────────────────────────────────────────────────────
+let toastTimer;
+function showToast(msg, type='info'){
+  const t=document.getElementById('toast');
+  t.textContent=msg;
+  t.className='show '+type;
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>t.className='',2000);
+}
+
+// ─── UTILS ────────────────────────────────────────────────────
+function shuffle(arr){const a=[...arr];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+
+// ─── KEYBOARD ────────────────────────────────────────────────
+document.addEventListener('keydown',e=>{
+  if(e.key==='Enter') submitWord();
+  if(e.key==='Escape') clearSelection();
+});
+
+// ─── INIT ─────────────────────────────────────────────────────
+startNewGame();
+</script>
+</body>
+</html>
